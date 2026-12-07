@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarketMate AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<style>
+:root{--ink:#14282c;--teal:#1f6f6b;--sun:#f2b134;--bg:#f3f6f5;--card:#fff;--line:#d5dfdc;--bad:#c8553d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 'Source Sans 3',sans-serif;color:var(--ink);background:var(--bg);display:flex;min-height:100vh}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;margin:0 0 .6rem}
+nav{width:220px;background:var(--ink);color:#fff;padding:1.4rem 1rem;position:sticky;top:0;height:100vh;flex-shrink:0}
+nav h1{font-size:1.5rem}nav h1 span{color:var(--sun)}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:#cfe0dd;padding:.6rem .8rem;border-radius:8px;font:inherit;cursor:pointer}
+nav button:hover,nav button.on{background:var(--teal);color:#fff}
+main{flex:1;padding:2rem;max-width:960px}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.1rem;margin-bottom:1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+label{display:block;font-weight:600;margin:.6rem 0 .2rem}
+input,select,textarea{width:100%;padding:.55rem;border:1px solid var(--line);border-radius:8px;font:inherit}
+button.go{background:var(--sun);color:var(--ink);border:0;padding:.6rem 1.1rem;border-radius:8px;font-weight:600;cursor:pointer;margin-top:.8rem}
+button.go:hover{filter:brightness(.95)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.big{font:700 1.8rem 'Bricolage Grotesque'}.muted{color:#5b706c}.bad{color:var(--bad)}
+table{width:100%;border-collapse:collapse}td,th{padding:.5rem;border-bottom:1px solid var(--line);text-align:left}
+.msg{padding:.7rem;border-left:4px solid var(--sun);background:#fffaf0;margin:.4rem 0;border-radius:4px;white-space:pre-wrap}
+@media(max-width:700px){body{flex-direction:column}nav{width:100%;height:auto;position:static;display:flex;flex-wrap:wrap}nav h1{width:100%}nav button{width:auto}main{padding:1rem}}
+</style>
+</head>
+<body><div id="root" style="display:flex;width:100%"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+const DB=(()=>{try{return JSON.parse(localStorage.getItem('mm'))}catch(e){return null}})()||{b:{},p:[],c:[],n:1};
+const save=()=>{try{localStorage.setItem('mm',JSON.stringify(DB))}catch(e){}};
+const num=v=>parseFloat(v)||0;
+const mkC=(name,channel,budget,impressions,clicks,conversions,revenue)=>({id:DB.n++,name,channel,budget,impressions,clicks,conversions,revenue});
+const R={
+ profile:(m,b)=>{if(m==='POST'){DB.b=b;save()}return DB.b},
+ products:(m,b)=>{if(m==='DELETE'){DB.p=DB.p.filter(x=>x.id!==b.id);save()}if(m==='POST'){DB.p.unshift({id:DB.n++,name:b.name,price:num(b.price),description:b.description});save()}return DB.p},
+ campaigns:(m,b)=>{if(m==='POST'){DB.c.unshift(mkC(b.name,b.channel,num(b.budget),num(b.impressions),num(b.clicks),num(b.conversions),num(b.revenue)));save()}return DB.c},
+ seed:()=>{DB.b={name:'Brew & Bean',type:'Cafe',city:'Bengaluru',audience:'Students and office workers',description:'Cozy neighbourhood cafe with specialty coffee'};
+  DB.p=[{id:DB.n++,name:'Filter Coffee',price:80,description:'Classic South Indian'},{id:DB.n++,name:'Cold Brew',price:160,description:'Slow steeped 18 hours'},{id:DB.n++,name:'Veg Puff',price:50,description:'Baked fresh daily'}];
+  DB.c=[mkC('Monsoon Chai Reels','Instagram',3000,42000,1900,140,9800),mkC('Student Discount','Facebook',2000,18000,220,12,1500),mkC('WhatsApp Loyalty','WhatsApp',500,2500,480,95,7600)];save();return{ok:true}},
+ generate:(m,b)=>{const p=DB.p.find(x=>x.id==b.product_id)||{name:'our products'},s=DB.b.name||'our shop',tag=s.replace(/ /g,'');
+  return [`${p.name} is here at ${s}! Come taste the difference. #${tag} #ShopLocal`,`Made with care, loved by ${DB.b.city||'our'} locals. Try ${p.name} today.`,`Treat yourself: ${p.name} is waiting. Tag a friend you'd share it with!`]},
+ ideas:()=>[{title:'Local Launch Week',channel:'Instagram',budget:2000,description:`Teaser posts, then a launch-day offer for ${DB.b.audience||'locals'}.`},{title:'Refer-a-Friend',channel:'WhatsApp',budget:500,description:'Customers share a code; both get a reward on the next visit.'},{title:'Weekend Special',channel:'Facebook',budget:1000,description:'Limited-time bundle promoted every Thursday evening.'}],
+ segments:()=>[{name:'Regulars',share:35,description:'Visit weekly, value consistency.',reach:'Loyalty stamps, WhatsApp updates'},{name:'Students & Young Adults',share:30,description:'Price-aware, active on Instagram.',reach:'Reels, student discounts'},{name:'Families',share:20,description:'Buy in larger quantities on weekends.',reach:'Bundles, Facebook posts'},{name:'Office Workers',share:15,description:'Quick lunch and evening orders.',reach:'Combo deals, Google Maps listing'}],
+ offers:()=>[{title:'Buy 2, Get 1 Free',detail:'On your top-selling item',why:'Raises basket size'},{title:'10% Off First Order',detail:'Show the Instagram post at checkout',why:'Attracts new customers'},{title:'Happy Hour 4-6 PM',detail:'15% off in slow hours',why:'Fills quiet periods'}],
+ analytics:()=>{const r=(x,d)=>Math.round(x*10**d)/10**d;
+  const cs=DB.c.map(c=>({...c,ctr:c.impressions?r(100*c.clicks/c.impressions,2):0,conv_rate:c.clicks?r(100*c.conversions/c.clicks,2):0,roi:c.budget?r(100*(c.revenue-c.budget)/c.budget,1):0}));
+  const tips=[];cs.forEach(c=>{if(c.ctr<2)tips.push(`${c.name}: low click rate (${c.ctr}%). Try a stronger image and a clearer first line.`);
+   if(c.conv_rate<5&&c.clicks)tips.push(`${c.name}: few clicks turn into sales (${c.conv_rate}%). Simplify the offer and make ordering easier.`);
+   if(c.roi<0)tips.push(`${c.name}: spending more than it earns (ROI ${c.roi}%). Pause or cut its budget.`)});
+  const g={};cs.forEach(c=>{g[c.channel]=g[c.channel]||{channel:c.channel,budget:0,revenue:0};g[c.channel].budget+=c.budget;g[c.channel].revenue+=c.revenue});
+  const by=Object.values(g).map(x=>({...x,roi:x.budget?r(100*(x.revenue-x.budget)/x.budget,1):0}));
+  if(by.length){const b=by.reduce((a,x)=>x.roi>a.roi?x:a);tips.push(`Best channel: ${b.channel} (ROI ${b.roi}%). Move budget toward it.`)}
+  const sum=k=>cs.reduce((a,c)=>a+c[k],0);
+  return{campaigns:cs,tips,by_channel:by,totals:{budget:sum('budget'),impressions:sum('impressions'),clicks:sum('clicks'),conversions:sum('conversions'),revenue:sum('revenue')}}}
+};
+const api=async(u,m='GET',b)=>R[u](m,b);
+
+function Field({label,value,onChange,type="text"}){return <div><label>{label}</label><input type={type} value={value||''} onChange={e=>onChange(e.target.value)}/></div>}
+function Sel({label,value,onChange,options}){return <div><label>{label}</label><select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o.v||o} value={o.v||o}>{o.t||o}</option>)}</select></div>}
+function ChartBox({type,labels,datasets}){
+  const ref=useRef();
+  useEffect(()=>{const c=new Chart(ref.current,{type,data:{labels,datasets}});return()=>c.destroy()},[JSON.stringify([labels,datasets])]);
+  return <canvas ref={ref}/>;
+}
+
+function Profile(){
+  const [f,setF]=useState({name:'',type:'Cafe',city:'',audience:'',description:''}),[msg,setMsg]=useState('');
+  const set=k=>v=>setF({...f,[k]:v});
+  useEffect(()=>{api('profile').then(p=>p.name&&setF(p))},[]);
+  const save=async()=>{await api('profile','POST',f);setMsg('Profile saved.')};
+  const seed=async()=>{await api('seed','POST');setF(await api('profile'));setMsg('Demo data loaded. Open Analytics to see results.')};
+  return <><h2>Business profile</h2><div className="card">
+    <Field label="Business name" value={f.name} onChange={set('name')}/>
+    <Sel label="Type" value={f.type} onChange={set('type')} options={['Cafe','Restaurant','Retail shop','Home business','Salon','Other']}/>
+    <Field label="City" value={f.city} onChange={set('city')}/>
+    <Field label="Target audience" value={f.audience} onChange={set('audience')}/>
+    <label>About your business</label><textarea rows="3" value={f.description||''} onChange={e=>set('description')(e.target.value)}/>
+    <button className="go" onClick={save}>Save profile</button> <button className="go" onClick={seed}>Load demo data</button>
+    <p className="muted">{msg}</p></div></>;
+}
+
+function Products(){
+  const [list,setList]=useState([]),[f,setF]=useState({name:'',price:'',description:''});
+  const load=()=>api('products').then(setList);useEffect(()=>{load()},[]);
+  const add=async()=>{await api('products','POST',f);setF({name:'',price:'',description:''});load()};
+  const del=async id=>{await api('products','DELETE',{id});load()};
+  return <><h2>Products and services</h2><div className="card"><div className="grid">
+    <Field label="Name" value={f.name} onChange={v=>setF({...f,name:v})}/><Field label="Price (₹)" type="number" value={f.price} onChange={v=>setF({...f,price:v})}/></div>
+    <Field label="Description" value={f.description} onChange={v=>setF({...f,description:v})}/>
+    <button className="go" onClick={add}>Add product</button></div>
+    <div className="card"><table><tbody><tr><th>Product</th><th>Price</th><th>Description</th><th></th></tr>
+    {list.length?list.map(p=><tr key={p.id}><td>{p.name}</td><td>₹{p.price}</td><td>{p.description}</td><td><button className="go" style={{marginTop:0,background:'#c8553d',color:'#fff'}} onClick={()=>del(p.id)}>Delete</button></td></tr>):<tr><td colSpan="4" className="muted">No products yet. Add your first one above.</td></tr>}
+    </tbody></table></div></>;
+}
+
+function Content(){
+  const [prods,setProds]=useState([]),[f,setF]=useState({product_id:'',kind:'Instagram caption',tone:'Friendly'}),[out,setOut]=useState([]),[busy,setBusy]=useState(false);
+  useEffect(()=>{api('products').then(p=>{setProds(p);p[0]&&setF(x=>({...x,product_id:p[0].id}))})},[]);
+  const go=async()=>{setBusy(true);setOut(await api('generate','POST',f));setBusy(false)};
+  return <><h2>Write content</h2><div className="card"><div className="grid">
+    <Sel label="Product" value={f.product_id} onChange={v=>setF({...f,product_id:v})} options={prods.map(p=>({v:p.id,t:p.name}))}/>
+    <Sel label="Format" value={f.kind} onChange={v=>setF({...f,kind:v})} options={['Instagram caption','Facebook post','WhatsApp broadcast','Promotional poster text']}/>
+    <Sel label="Tone" value={f.tone} onChange={v=>setF({...f,tone:v})} options={['Friendly','Funny','Premium','Urgent']}/></div>
+    <button className="go" onClick={go}>Write 3 options</button></div>
+    {busy&&<p className="muted">Writing…</p>}{out.map((t,i)=><div className="msg" key={i}>{t}</div>)}</>;
+}
+
+function Planner(){
+  const [ideas,setIdeas]=useState([]),[f,setF]=useState({name:'',channel:'Instagram',budget:'',impressions:'',clicks:'',conversions:'',revenue:''}),[saved,setSaved]=useState('');
+  const set=k=>v=>setF({...f,[k]:v});
+  const save=async()=>{await api('campaigns','POST',f);setSaved('Campaign saved. See Analytics.')};
+  return <><h2>Campaign planner</h2><button className="go" onClick={async()=>setIdeas(await api('ideas','POST'))}>Suggest campaigns</button>
+    {ideas.map((i,k)=><div className="card" key={k}><h3>{i.title}</h3><p>{i.description}</p><p className="muted">Channel: {i.channel} · Budget: ₹{i.budget}</p></div>)}
+    <div className="card" style={{marginTop:'1rem'}}><h3>Log a campaign</h3><div className="grid">
+    <Field label="Name" value={f.name} onChange={set('name')}/>
+    <Sel label="Channel" value={f.channel} onChange={set('channel')} options={['Instagram','Facebook','WhatsApp','Google','Flyers']}/>
+    <Field label="Budget (₹)" type="number" value={f.budget} onChange={set('budget')}/><Field label="Impressions" type="number" value={f.impressions} onChange={set('impressions')}/>
+    <Field label="Clicks" type="number" value={f.clicks} onChange={set('clicks')}/><Field label="Sales" type="number" value={f.conversions} onChange={set('conversions')}/>
+    <Field label="Revenue (₹)" type="number" value={f.revenue} onChange={set('revenue')}/></div>
+    <button className="go" onClick={save}>Save campaign</button><p className="muted">{saved}</p></div></>;
+}
+
+function Customers(){
+  const [seg,setSeg]=useState([]);
+  return <><h2>Customer groups</h2><button className="go" onClick={async()=>setSeg(await api('segments'))}>Find customer groups</button>
+    {seg.length>0&&<div className="grid" style={{marginTop:'1rem'}}>
+      <div className="card"><ChartBox type="doughnut" labels={seg.map(s=>s.name)} datasets={[{data:seg.map(s=>s.share),backgroundColor:['#1f6f6b','#f2b134','#14282c','#c8553d','#7fb5ae']}]}/></div>
+      <div>{seg.map((s,i)=><div className="card" key={i}><h3>{s.name} ({s.share}%)</h3><p>{s.description}</p><p className="muted">Reach them with: {s.reach}</p></div>)}</div></div>}</>;
+}
+
+function Offers(){
+  const [o,setO]=useState([]);
+  return <><h2>Offers and discounts</h2><button className="go" onClick={async()=>setO(await api('offers'))}>Recommend offers</button>
+    {o.map((x,i)=><div className="card" key={i}><h3>{x.title}</h3><p>{x.detail}</p><p className="muted">Why: {x.why}</p></div>)}</>;
+}
+
+function Analytics(){
+  const [a,setA]=useState(null);useEffect(()=>{api('analytics').then(setA)},[]);
+  if(!a)return <p className="muted">Loading…</p>;
+  const t=a.totals,cs=a.campaigns;
+  return <><h2>Analytics</h2>
+    <div className="grid">{[['Spend','₹'+t.budget],['Revenue','₹'+t.revenue],['Clicks',t.clicks],['Sales',t.conversions]].map(k=><div className="card" key={k[0]}><div className="muted">{k[0]}</div><div className="big">{k[1]}</div></div>)}</div>
+    {cs.length>0&&<div className="grid">
+      <div className="card"><h3>Spend vs revenue</h3><ChartBox type="bar" labels={cs.map(c=>c.name)} datasets={[{label:'Spend (₹)',data:cs.map(c=>c.budget),backgroundColor:'#14282c'},{label:'Revenue (₹)',data:cs.map(c=>c.revenue),backgroundColor:'#f2b134'}]}/></div>
+      <div className="card"><h3>ROI by channel (%)</h3><ChartBox type="bar" labels={a.by_channel.map(c=>c.channel)} datasets={[{label:'ROI %',data:a.by_channel.map(c=>c.roi),backgroundColor:'#1f6f6b'}]}/></div></div>}
+    <div className="card"><h3>Campaign results</h3><table><tbody><tr><th>Campaign</th><th>Channel</th><th>Click rate</th><th>Sales rate</th><th>ROI</th></tr>
+      {cs.length?cs.map(c=><tr key={c.id}><td>{c.name}</td><td>{c.channel}</td><td>{c.ctr}%</td><td>{c.conv_rate}%</td><td className={c.roi<0?'bad':''}>{c.roi}%</td></tr>):<tr><td colSpan="5" className="muted">No campaigns yet. Log one in the Campaign planner, or load demo data.</td></tr>}</tbody></table>
+      <p className="muted">CSV export for Power BI is available in the local Flask version.</p></div>
+    <div className="card"><h3>Suggested improvements</h3>{a.tips.length?a.tips.map((x,i)=><div className="msg" key={i}>{x}</div>):<p className="muted">Suggestions appear once you log a campaign.</p>}</div></>;
+}
+
+const TABS=[['profile','Business profile',Profile],['products','Products',Products],['content','Write content',Content],['plan','Campaign planner',Planner],['customers','Customer groups',Customers],['offers','Offers',Offers],['analytics','Analytics',Analytics]];
+function App(){
+  const [tab,setTab]=useState('profile'),View=TABS.find(t=>t[0]===tab)[2];
+  return <><nav><h1>Market<span>Mate</span></h1><p style={{fontSize:".8rem",color:"#9fb8b4"}}>Live preview. Gemini and MySQL run in your local version.</p>{TABS.map(t=><button key={t[0]} className={tab===t[0]?'on':''} onClick={()=>setTab(t[0])}>{t[1]}</button>)}</nav>
+    <main><View key={tab}/></main></>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>
